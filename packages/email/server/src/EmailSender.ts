@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 import { Logger } from '@proteinjs/logger';
 import { Loadable, SourceRepository } from '@proteinjs/reflection';
 import { RequestDigests } from '@proteinjs/util-node';
@@ -45,7 +45,7 @@ export class EmailSender {
   private config: EmailConfig;
   private transport: EmailTransport;
   /** The real transporter — present only on the smtp transport; the sink records without one. */
-  private transporter?: nodemailer.Transporter;
+  private transporter?: Transporter;
   private fromAddress: string;
   private logger: Logger;
 
@@ -133,7 +133,7 @@ export class EmailSender {
     return EmailSender.defaultEmailConfig;
   }
 
-  private createSmtpTransporter(): nodemailer.Transporter {
+  private createSmtpTransporter(): Transporter {
     if (!this.config.auth) {
       throw new Error(
         'The real SMTP transport needs credentials and the email config carries no auth (the environment holds no SMTP password). ' +

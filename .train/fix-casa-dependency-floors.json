@@ -1,0 +1,15 @@
+{
+  "branch": "fix/casa-dependency-floors",
+  "packages": [
+    "app-version/ui",
+    "email/server"
+  ],
+  "suites": [
+    "packages/email/server/test/EmailSenderFrom.test.ts",
+    "packages/email/server/test/EmailSenderLogs.test.ts",
+    "packages/email/server/test/EmailSenderTransport.test.ts",
+    "packages/email/server/test/PublicDeclarationSurface.test.ts",
+    "packages/email/server/test/SignupConfirmationEmailConfig.test.ts"
+  ],
+  "removes": []
+}

@@ -192,8 +192,8 @@ class PublicDeclarationSurface {
  * Two clauses, because a specifier and its declarations can come from different packages: the
  * specifier's own package must be declared (the runtime import resolves for the consumer), AND the
  * package whose declaration file answers it must be declared — a dependency that ships no
- * declarations of its own (nodemailer) is typed by its `@types` twin, which is then part of the
- * public surface and belongs beside it in `dependencies`, never in `devDependencies`. Node's
+ * declarations of its own is typed by its `@types` twin, which is then part of the public surface
+ * and belongs beside it in `dependencies`, never in `devDependencies`. Node's
  * builtins and the `node` types that declare them are the consumer's own environment.
  */
 describe('the public declaration surface resolves against the declared dependencies alone', () => {
