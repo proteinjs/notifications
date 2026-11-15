@@ -11,6 +11,7 @@
 import React from 'react';
 import { Socket } from 'socket.io-client';
 import { useVersionChecker } from '../src/useVersionChecker';
+import { VersionCheckerProvider } from '../src/VersionCheckerProvider';
 import {
   FakeSocket,
   VisibilityController,
@@ -158,5 +159,26 @@ describe('a stale bundle reloads at detection, whatever the tab is doing', () =>
     await flush();
 
     expect(reloadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  // THE HAND-OVER. A consumer that can promise a window of compatibility takes the reload and chooses its moment
+  // (VersionCheckerOptions). Mounted through the provider, as a consumer mounts it: the prop reaches the hook.
+  it('a given reload is called in place of the page’s own, and again at a later stale answer', async () => {
+    const givenReload = jest.fn();
+    mounted = mount(
+      <VersionCheckerProvider currentVersion='1.0.0' socket={socket.asSocket()} reload={givenReload}>
+        <div />
+      </VersionCheckerProvider>
+    );
+
+    await check(true);
+    expect(givenReload).toHaveBeenCalledTimes(1);
+    expect(reloadSpy).not.toHaveBeenCalled();
+
+    // Nothing latched: the page is still up (the consumer is waiting for its moment), the socket reconnects, the
+    // answer is stale again, and the consumer hears of it again.
+    await check(true);
+    expect(givenReload).toHaveBeenCalledTimes(2);
+    expect(reloadSpy).not.toHaveBeenCalled();
   });
 });

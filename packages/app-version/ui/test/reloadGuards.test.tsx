@@ -40,12 +40,14 @@ const ApiProbe = ({
   currentVersion,
   socket,
   onReady,
+  reload,
 }: {
   currentVersion: string;
   socket: Socket | null;
   onReady: (api: CheckerApi) => void;
+  reload?: () => void;
 }) => {
-  const { needToUpdate, registerReloadGuard } = useVersionChecker(currentVersion, socket);
+  const { needToUpdate, registerReloadGuard } = useVersionChecker(currentVersion, socket, { reload });
   useEffect(() => {
     onReady({ registerReloadGuard });
   }, [registerReloadGuard]);
@@ -62,9 +64,14 @@ describe('reload guards defer for a bounded time, never veto', () => {
 
   const flag = () => mounted!.container.querySelector('[data-flag]')!.getAttribute('data-flag');
 
-  const mountProbe = () => {
+  const mountProbe = (reload?: () => void) => {
     mounted = mount(
-      <ApiProbe currentVersion='1.0.0' socket={socket.asSocket()} onReady={(readyApi) => (api = readyApi)} />
+      <ApiProbe
+        currentVersion='1.0.0'
+        socket={socket.asSocket()}
+        onReady={(readyApi) => (api = readyApi)}
+        reload={reload}
+      />
     );
   };
 
@@ -104,6 +111,21 @@ describe('reload guards defer for a bounded time, never veto', () => {
     requestInFlight = false;
     await advance(RELOAD_RETRY_INTERVAL_MS);
     expect(reloadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('a holding guard defers a given reload exactly as it defers the page’s own', async () => {
+    let requestInFlight = true;
+    const givenReload = jest.fn();
+    mountProbe(givenReload);
+    act(() => void api.registerReloadGuard(() => requestInFlight));
+
+    await detectStale();
+    expect(givenReload).not.toHaveBeenCalled();
+
+    requestInFlight = false;
+    await advance(RELOAD_RETRY_INTERVAL_MS);
+    expect(givenReload).toHaveBeenCalledTimes(1);
+    expect(reloadSpy).not.toHaveBeenCalled();
   });
 
   it('a guard that never releases is overridden at the bound', async () => {

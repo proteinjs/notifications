@@ -28,6 +28,19 @@ export const RELOAD_RETRY_INTERVAL_MS = 1000;
  */
 export type ReloadGuard = () => boolean;
 
+export type VersionCheckerOptions = {
+  /**
+   * THE RELOAD, HANDED TO THE CONSUMER. Not given, the hook reloads the page itself — the fail-safe, and every line of
+   * it as before. Given, the hook calls this function at exactly the moment it would have reloaded the page — after
+   * its own guards and its own `RELOAD_DEFER_MAX_MS` — and the consumer chooses when the page goes. It is for a
+   * consumer that can promise a window of compatibility between the served build and an older bundle (the older bundle
+   * keeps working for a while), and so can wait for a moment that costs the person nothing. The hook does not latch on
+   * a hand-over: every later stale answer hands over again, so the consumer hears of it for as long as the bundle stays
+   * stale. When to check, the session gate, the debouncer and the guards are the hook's either way.
+   */
+  reload?: () => void;
+};
+
 /**
  * A hook that exposes `needToUpdate` — `true` once the client's bundle is known to be stale (the
  * server's `LatestVersionRequiringUpdate` is newer than `currentVersion`, clamped to the version
@@ -54,16 +67,25 @@ export type ReloadGuard = () => boolean;
  * detection until the page goes away — a consumer may render a transient notice from it, but no
  * consumer action is required for the reload to happen.
  *
+ * That is the default, and the fail-safe. A consumer that CAN promise a window of compatibility
+ * takes the reload (`options.reload`, see `VersionCheckerOptions`): the hook then hands each stale
+ * answer over where it would have reloaded, and the consumer chooses its moment.
+ *
  * Prefer mounting `VersionCheckerProvider` once at the app root over calling this hook from
  * chrome (e.g. a toolbar): a hook called from conditional chrome only runs while that chrome is
  * mounted.
  *
  * @param currentVersion the version of the bundle currently on the client
  * @param socket a Socket.IO `Socket`
+ * @param options `reload`: the consumer's own reload, called in place of the page's (see `VersionCheckerOptions`)
  * @returns `needToUpdate` — `true` once the client's bundle is known to be stale — and
  * `registerReloadGuard`
  */
-export const useVersionChecker = (currentVersion: string, socket: Socket | null) => {
+export const useVersionChecker = (
+  currentVersion: string,
+  socket: Socket | null,
+  options: VersionCheckerOptions = {}
+) => {
   const [needToUpdate, setNeedToUpdate] = useState(false);
   const debouncerRef = useRef<Debouncer>(new Debouncer(1000));
   // When staleness was first detected (null = the bundle is current as far as we know). A ref, not
@@ -73,6 +95,10 @@ export const useVersionChecker = (currentVersion: string, socket: Socket | null)
   const reloadInitiatedRef = useRef(false);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const guardsRef = useRef<Set<ReloadGuard>>(new Set());
+  // The consumer's reload as of this render: read at the moment of the hand-over, so a consumer that passes a new
+  // function per render is called on the one it last gave.
+  const givenReloadRef = useRef(options.reload);
+  givenReloadRef.current = options.reload;
 
   const registerReloadGuard = useCallback((guard: ReloadGuard) => {
     guardsRef.current.add(guard);
@@ -84,6 +110,8 @@ export const useVersionChecker = (currentVersion: string, socket: Socket | null)
   /**
    * Reload now unless a guard holds and the deferral bound has not passed; while deferred, ask
    * again after `RELOAD_RETRY_INTERVAL_MS`. One retry timer at a time, whichever trigger arrives.
+   * With a given reload the same moment hands over to it, and nothing latches: the next stale
+   * answer hands over again.
    */
   const attemptReload = useCallback(() => {
     if (retryTimerRef.current !== null) {
@@ -101,6 +129,12 @@ export const useVersionChecker = (currentVersion: string, socket: Socket | null)
         retryTimerRef.current = null;
         attemptReload();
       }, RELOAD_RETRY_INTERVAL_MS);
+      return;
+    }
+
+    const givenReload = givenReloadRef.current;
+    if (givenReload) {
+      givenReload();
       return;
     }
 

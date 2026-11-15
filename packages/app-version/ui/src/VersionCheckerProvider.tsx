@@ -23,19 +23,26 @@ const VersionCheckerContext = createContext<VersionCheckerContextValue | null>(n
  * happen; a view may consume `useVersionCheckerContext` for a transient notice, and whether it is
  * mounted has no effect on the mechanism. Surfaces with a request in flight register reload
  * guards through the same context (bounded deferral, never a veto).
+ *
+ * `reload` hands the reload to the consumer (`VersionCheckerOptions`): a consumer that can promise
+ * a window of compatibility between the served build and an older bundle takes each stale answer
+ * and chooses its moment. Not given, the page reloads by itself: the fail-safe.
  */
 export const VersionCheckerProvider = ({
   currentVersion,
   socket,
+  reload,
   children,
 }: {
   /** the version of the bundle currently on the client */
   currentVersion: string;
   /** a Socket.IO `Socket` */
   socket: Socket | null;
+  /** the consumer's own reload, called in place of the page's at each stale answer (see `VersionCheckerOptions`) */
+  reload?: () => void;
   children: ReactNode;
 }) => {
-  const { needToUpdate, registerReloadGuard } = useVersionChecker(currentVersion, socket);
+  const { needToUpdate, registerReloadGuard } = useVersionChecker(currentVersion, socket, { reload });
   const value = useMemo(() => ({ needToUpdate, registerReloadGuard }), [needToUpdate, registerReloadGuard]);
   return <VersionCheckerContext.Provider value={value}>{children}</VersionCheckerContext.Provider>;
 };
