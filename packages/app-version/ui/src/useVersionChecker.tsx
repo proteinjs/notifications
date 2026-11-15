@@ -37,6 +37,14 @@ export type VersionCheckerOptions = {
    * keeps working for a while), and so can wait for a moment that costs the person nothing. The hook does not latch on
    * a hand-over: every later stale answer hands over again, so the consumer hears of it for as long as the bundle stays
    * stale. When to check, the session gate, the debouncer and the guards are the hook's either way.
+   *
+   * Two things are the consumer's from the hand-over on. WHETHER A RELOAD IS ALREADY UNDER WAY: the consumer makes the
+   * call, so it alone knows one was made; a consumer that reloads at the hand-over must not reload again at the next
+   * one while the first is still loading (the hook's own reload latches for that reason). AND THE GUARDS AT ITS OWN
+   * MOMENT: the hook asks them only before it hands over; a consumer that waits asks them again when its moment comes,
+   * through `reloadGuardHolds` (returned here and carried by the provider's context), so a surface that registered a
+   * guard holds the consumer's reload as it holds the page's own. How long a guard may hold there is the consumer's
+   * rule; `RELOAD_DEFER_MAX_MS` bounds the hook's own deferral.
    */
   reload?: () => void;
 };
@@ -78,8 +86,8 @@ export type VersionCheckerOptions = {
  * @param currentVersion the version of the bundle currently on the client
  * @param socket a Socket.IO `Socket`
  * @param options `reload`: the consumer's own reload, called in place of the page's (see `VersionCheckerOptions`)
- * @returns `needToUpdate` — `true` once the client's bundle is known to be stale — and
- * `registerReloadGuard`
+ * @returns `needToUpdate` — `true` once the client's bundle is known to be stale — `registerReloadGuard`, and
+ * `reloadGuardHolds` — `true` while any registered guard holds
  */
 export const useVersionChecker = (
   currentVersion: string,
@@ -108,6 +116,12 @@ export const useVersionChecker = (
   }, []);
 
   /**
+   * Whether any registered guard holds right now — the one reading of the guards, asked here before the reload (or
+   * the hand-over) and by a consumer that took the reload at its own, later moment (see `VersionCheckerOptions`).
+   */
+  const reloadGuardHolds = useCallback(() => Array.from(guardsRef.current).some((guard) => guard()), []);
+
+  /**
    * Reload now unless a guard holds and the deferral bound has not passed; while deferred, ask
    * again after `RELOAD_RETRY_INTERVAL_MS`. One retry timer at a time, whichever trigger arrives.
    * With a given reload the same moment hands over to it, and nothing latches: the next stale
@@ -124,7 +138,7 @@ export const useVersionChecker = (
     }
 
     const withinBound = Date.now() - staleSince < RELOAD_DEFER_MAX_MS;
-    if (withinBound && Array.from(guardsRef.current).some((guard) => guard())) {
+    if (withinBound && reloadGuardHolds()) {
       retryTimerRef.current = setTimeout(() => {
         retryTimerRef.current = null;
         attemptReload();
@@ -140,7 +154,7 @@ export const useVersionChecker = (
 
     reloadInitiatedRef.current = true;
     window.location.reload();
-  }, []);
+  }, [reloadGuardHolds]);
 
   /**
    * Check with the server and reload on a stale answer — only while a session exists (see the
@@ -211,5 +225,5 @@ export const useVersionChecker = (
     []
   );
 
-  return { needToUpdate, registerReloadGuard };
+  return { needToUpdate, registerReloadGuard, reloadGuardHolds };
 };

@@ -11,6 +11,11 @@ export type VersionCheckerContextValue = {
    * unregister function.
    */
   registerReloadGuard: (guard: ReloadGuard) => () => void;
+  /**
+   * `true` while any registered guard holds. For the consumer that took the reload (`reload`): it asks the same
+   * guards at its own moment that the hook asked before it handed over (see `VersionCheckerOptions`).
+   */
+  reloadGuardHolds: () => boolean;
 };
 
 const VersionCheckerContext = createContext<VersionCheckerContextValue | null>(null);
@@ -26,7 +31,8 @@ const VersionCheckerContext = createContext<VersionCheckerContextValue | null>(n
  *
  * `reload` hands the reload to the consumer (`VersionCheckerOptions`): a consumer that can promise
  * a window of compatibility between the served build and an older bundle takes each stale answer
- * and chooses its moment. Not given, the page reloads by itself: the fail-safe.
+ * and chooses its moment, asking the registered guards there through `reloadGuardHolds`. Not given,
+ * the page reloads by itself: the fail-safe.
  */
 export const VersionCheckerProvider = ({
   currentVersion,
@@ -42,8 +48,11 @@ export const VersionCheckerProvider = ({
   reload?: () => void;
   children: ReactNode;
 }) => {
-  const { needToUpdate, registerReloadGuard } = useVersionChecker(currentVersion, socket, { reload });
-  const value = useMemo(() => ({ needToUpdate, registerReloadGuard }), [needToUpdate, registerReloadGuard]);
+  const { needToUpdate, registerReloadGuard, reloadGuardHolds } = useVersionChecker(currentVersion, socket, { reload });
+  const value = useMemo(
+    () => ({ needToUpdate, registerReloadGuard, reloadGuardHolds }),
+    [needToUpdate, registerReloadGuard, reloadGuardHolds]
+  );
   return <VersionCheckerContext.Provider value={value}>{children}</VersionCheckerContext.Provider>;
 };
 

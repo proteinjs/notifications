@@ -12,6 +12,7 @@
 import React, { useEffect } from 'react';
 import { Socket } from 'socket.io-client';
 import { useVersionChecker, RELOAD_DEFER_MAX_MS, RELOAD_RETRY_INTERVAL_MS } from '../src/useVersionChecker';
+import { VersionCheckerProvider, useVersionCheckerContext } from '../src/VersionCheckerProvider';
 import {
   FakeSocket,
   VisibilityController,
@@ -188,5 +189,44 @@ describe('reload guards defer for a bounded time, never veto', () => {
     expect(reloadSpy).toHaveBeenCalledTimes(1);
     await advance(RELOAD_DEFER_MAX_MS);
     expect(reloadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  // THE CONSUMER THAT TOOK THE RELOAD chooses its own moment, long after the hook asked its guards and handed over.
+  // It asks the SAME guards there, through the provider's one reader, so a surface that registered a guard holds the
+  // consumer's reload as it holds the page's own. Mounted through the provider, as a consumer reaches it.
+  it('a consumer that took the reload asks the same guards at its own moment: the reader holds while any guard holds', async () => {
+    let requestInFlight = false;
+    let context!: ReturnType<typeof useVersionCheckerContext>;
+    const ContextProbe = () => {
+      context = useVersionCheckerContext();
+      return null;
+    };
+    const givenReload = jest.fn();
+    mounted = mount(
+      <VersionCheckerProvider currentVersion='1.0.0' socket={socket.asSocket()} reload={givenReload}>
+        <ContextProbe />
+      </VersionCheckerProvider>
+    );
+    let unregister!: () => void;
+    act(() => {
+      unregister = context.registerReloadGuard(() => requestInFlight);
+    });
+
+    // The hook hands over (no guard held then); the consumer waits for its moment.
+    await detectStale();
+    expect(givenReload).toHaveBeenCalledTimes(1);
+    expect(context.reloadGuardHolds()).toBe(false);
+
+    // Minutes later a request goes in flight: the consumer's moment reads it through the same registry.
+    await advance(5 * 60_000);
+    requestInFlight = true;
+    expect(context.reloadGuardHolds()).toBe(true);
+    requestInFlight = false;
+    expect(context.reloadGuardHolds()).toBe(false);
+
+    // A guard that left the registry holds nothing.
+    requestInFlight = true;
+    act(() => unregister());
+    expect(context.reloadGuardHolds()).toBe(false);
   });
 });
