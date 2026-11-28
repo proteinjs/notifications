@@ -1,6 +1,6 @@
 {
   "name": "@proteinjs/app-version-ui",
-  "version": "1.3.3",
+  "version": "1.4.0",
   "description": "App version ui components",
   "publishConfig": {
     "access": "public"

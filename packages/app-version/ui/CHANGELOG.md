@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.4.0](https://github.com/proteinjs/notifications/compare/@proteinjs/app-version-ui@1.3.3...@proteinjs/app-version-ui@1.4.0) (2026-11-28)
+
+
+### Features
+
+* **app-version-ui:** the provider hands out its own reading of the reload guards — a consumer that took the reload asks them at its own moment ([799dff1](https://github.com/proteinjs/notifications/commit/799dff111f9532fb430089ec184778b7d2b8a8b7))
+* **app-version-ui:** the version hook hands the reload to a consumer that asks for it ([3c3879f](https://github.com/proteinjs/notifications/commit/3c3879f73ae82536d8312a7408854c1944b80c7c))
+
+
+
+
+
 ## [1.3.3](https://github.com/proteinjs/notifications/compare/@proteinjs/app-version-ui@1.3.2...@proteinjs/app-version-ui@1.3.3) (2026-09-17)
 
 
