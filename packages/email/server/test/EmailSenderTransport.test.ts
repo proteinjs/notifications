@@ -194,6 +194,15 @@ describe('MailSink — the ring a lane reads', () => {
       'other@example.invalid',
     ]);
     expect(MailSink.addresses([{ name: 'A', address: 'a@x.test' }, 'b@y.test'])).toEqual(['a@x.test', 'b@y.test']);
+    // The other shapes the mail component's own types declare: a list inside a list, a group that names its
+    // members, and an address object that carries no address.
+    expect(
+      MailSink.addresses([
+        ['c@z.test', [{ address: 'd@z.test' }]],
+        { name: 'Team', group: [{ address: 'e@z.test' }] },
+        { name: 'Nobody' },
+      ])
+    ).toEqual(['c@z.test', 'd@z.test', 'e@z.test']);
     expect(MailSink.addresses(undefined)).toEqual([]);
     expect(MailSink.firstLink('see https://a.test/one and https://a.test/two', INVITE_HTML)).toBe('https://a.test/one');
     expect(MailSink.firstLink('no link here', INVITE_HTML)).toBe('http://localhost:7985/auth/signup?token=abc123');

@@ -83,21 +83,28 @@ export class MailSink {
     return Array.from(new Set(addresses.map((address) => address.slice(address.lastIndexOf('@') + 1).toLowerCase())));
   }
 
-  /** Bare addresses from nodemailer's recipient shapes (a string, an Address, or a list of either). */
+  /**
+   * Bare addresses from nodemailer's recipient shapes: a string, an Address, a group (an Address that names its
+   * members), or a list of any of these, a list inside a list included. As nodemailer reads them, an Address that
+   * carries an address is that address, whatever else it carries.
+   */
   static addresses(field: Mail.Options['to']): string[] {
     if (field === undefined || field === null) {
       return [];
     }
-    const entries = Array.isArray(field) ? field : [field];
-    return entries.flatMap((entry) => {
-      if (typeof entry === 'string') {
-        return entry
-          .split(',')
-          .map((part) => MailSink.bareAddress(part))
-          .filter((address) => address.length > 0);
-      }
-      return [entry.address];
-    });
+    if (typeof field === 'string') {
+      return field
+        .split(',')
+        .map((part) => MailSink.bareAddress(part))
+        .filter((address) => address.length > 0);
+    }
+    if (Array.isArray(field)) {
+      return field.flatMap((entry) => MailSink.addresses(entry));
+    }
+    if (field.address) {
+      return [field.address];
+    }
+    return field.group ? field.group.flatMap((member) => MailSink.addresses(member)) : [];
   }
 
   /** The first http(s) link: the text part's first URL, else the html's first `href`. */
