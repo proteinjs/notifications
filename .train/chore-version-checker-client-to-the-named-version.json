@@ -1,0 +1,12 @@
+{
+  "branch": "chore/version-checker-client-to-the-named-version",
+  "packages": ["app-version/ui"],
+  "suites": [
+    "packages/app-version/ui/test/providerMountsAnywhere.test.tsx",
+    "packages/app-version/ui/test/reloadGuards.test.tsx",
+    "packages/app-version/ui/test/sessionGate.test.tsx",
+    "packages/app-version/ui/test/staleReloadsNow.test.tsx"
+  ],
+  "removes": [],
+  "notes": "A version step of an outside component that nobody meets, so this manifest carries no section. The version checker's browser package moves socket.io-client from 4.7.5 to 4.8.4."
+}
