@@ -1,0 +1,14 @@
+{
+  "branch": "chore/mail-component-to-the-named-version",
+  "packages": ["email/server"],
+  "suites": [
+    "packages/email/server/test/EmailSenderComposes.test.ts",
+    "packages/email/server/test/EmailSenderFrom.test.ts",
+    "packages/email/server/test/EmailSenderLogs.test.ts",
+    "packages/email/server/test/EmailSenderTransport.test.ts",
+    "packages/email/server/test/PublicDeclarationSurface.test.ts",
+    "packages/email/server/test/SignupConfirmationEmailConfig.test.ts"
+  ],
+  "removes": [],
+  "notes": "A version step of an outside component that nobody meets, so this manifest carries no section. The mail package moves nodemailer from 6.9.14 to 10.6.6 and no longer names @types/nodemailer."
+}
